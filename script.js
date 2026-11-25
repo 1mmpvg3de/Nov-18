@@ -9,6 +9,27 @@ const MODES = {
   high: { label: "高速走行", maxSpeed: 320, hasTarget: true },
 };
 
+const VEHICLES = {
+  keikyu: {
+    label: "京急新1000形",
+    maxSpeed: 120,
+    motorMultiplier: 1.25,
+    trainName: "新1000形",
+  },
+  blue: {
+    label: "横浜市営地下鉄ブルーライン4000系",
+    maxSpeed: 90,
+    motorMultiplier: 1,
+    trainName: "4000系",
+  },
+  n700s: {
+    label: "東海道新幹線N700S",
+    maxSpeed: 320,
+    motorMultiplier: 0.72,
+    trainName: "N700S",
+  },
+};
+
 const NOTCHES = [
   { label: "EB", description: "非常ブレーキ", acceleration: -5.8 },
   { label: "3", description: "制動3", acceleration: -3.2 },
@@ -24,8 +45,14 @@ const elements = {
   modeSelect: document.querySelector("#mode-select"),
   gameScreen: document.querySelector("#game-screen"),
   modeButtons: [...document.querySelectorAll(".mode-card")],
+  vehicleButtons: [...document.querySelectorAll(".vehicle-card")],
   changeMode: document.querySelector("#change-mode"),
   modeLabel: document.querySelector("#current-mode-label"),
+  lineName: document.querySelector(".line-name"),
+  sceneCaption: document.querySelector(".scene-caption"),
+  trainBody: document.querySelector("#train-body"),
+  trainStripe: document.querySelector("#train-stripe"),
+  trainName: document.querySelector("#train-name"),
   gameTitle: document.querySelector("#game-title"),
   gameIntro: document.querySelector("#game-intro"),
   speed: document.querySelector("#speed"),
@@ -66,6 +93,7 @@ const state = {
   speed: 0,
   notch: NEUTRAL_NOTCH,
   mode: "ready",
+  vehicle: "blue",
   lastFrame: 0,
 };
 
@@ -85,6 +113,11 @@ const audio = {
 
 function formatDistance(distance) {
   return Math.round(distance).toLocaleString("ja-JP");
+}
+
+function getEffectiveMaxSpeed() {
+  if (!currentMode) return 320;
+  return Math.min(currentMode.maxSpeed, VEHICLES[state.vehicle].maxSpeed);
 }
 
 function updateSoundToggle() {
@@ -235,7 +268,8 @@ function updateAudio() {
   const now = audio.context.currentTime;
   const speedKmh = state.speed * 3.6;
   const moving = audio.enabled && state.mode === "running" && speedKmh > 0.5;
-  const motorFrequency = 72 + speedKmh * 5.4;
+  const vehicle = VEHICLES[state.vehicle];
+  const motorFrequency = (72 + speedKmh * 5.4) * vehicle.motorMultiplier;
   const motorLevel = moving ? Math.min(1, speedKmh / 7) : 0;
   const rollingLevel = moving ? Math.min(1, speedKmh / 5) : 0;
 
@@ -271,13 +305,14 @@ function render() {
   const remaining = TARGET_DISTANCE - state.position;
   const speedKmh = state.speed * 3.6;
   const progress = Math.min(1, Math.max(0, state.position / TARGET_DISTANCE));
+  const effectiveMaxSpeed = getEffectiveMaxSpeed();
 
   const speedTenths = Math.round(speedKmh * 10);
   elements.speed.textContent = Math.floor(speedTenths / 10).toString();
   elements.speedDecimal.textContent = `.${speedTenths % 10}`;
-  elements.speedFill.style.width = `${Math.min(100, (speedKmh / currentMode.maxSpeed) * 100)}%`;
-  elements.speedHalf.textContent = (currentMode.maxSpeed / 2).toString();
-  elements.speedMax.textContent = currentMode.maxSpeed.toString();
+  elements.speedFill.style.width = `${Math.min(100, (speedKmh / effectiveMaxSpeed) * 100)}%`;
+  elements.speedHalf.textContent = (effectiveMaxSpeed / 2).toString();
+  elements.speedMax.textContent = effectiveMaxSpeed.toString();
   elements.distanceLabel.textContent = currentMode.hasTarget ? "停止位置まで" : "走行距離";
   elements.remaining.textContent = formatDistance(currentMode.hasTarget ? Math.max(0, remaining) : state.position);
   elements.sceneDistance.textContent = currentMode.hasTarget
@@ -349,7 +384,7 @@ function updateFrame(timestamp) {
 
   const acceleration = NOTCHES[state.notch].acceleration;
   if (acceleration > 0) {
-    state.speed = Math.min(currentMode.maxSpeed / 3.6, state.speed + acceleration * delta);
+    state.speed = Math.min(getEffectiveMaxSpeed() / 3.6, state.speed + acceleration * delta);
   } else if (acceleration < 0) {
     state.speed = Math.max(0, state.speed + acceleration * delta);
   } else {
@@ -394,6 +429,29 @@ function selectNotch(index) {
   }
 }
 
+function updateVehicleView() {
+  const vehicle = VEHICLES[state.vehicle];
+  elements.trainName.textContent = vehicle.trainName;
+
+  if (state.vehicle === "keikyu") {
+    elements.trainBody.setAttribute("fill", "#f3f0e7");
+    elements.trainStripe.setAttribute("fill", "#d73545");
+  } else if (state.vehicle === "n700s") {
+    elements.trainBody.setAttribute("fill", "#f1f3ee");
+    elements.trainStripe.setAttribute("fill", "#c94349");
+  } else {
+    elements.trainBody.setAttribute("fill", "#e5ebe2");
+    elements.trainStripe.setAttribute("fill", "#2477bd");
+  }
+
+  elements.sceneCaption.innerHTML =
+    `<span class="caption-icon">◉</span> ${vehicle.label} <span class="caption-divider">·</span> 青葉台方面`;
+  elements.trainName.setAttribute(
+    "letter-spacing",
+    state.vehicle === "n700s" ? "2" : "1",
+  );
+}
+
 function resetRun() {
   if (!currentMode) return;
   state.position = 0;
@@ -420,9 +478,10 @@ function startMode(modeName) {
   state.lastFrame = 0;
   elements.gameTitle.textContent = mode.hasTarget ? "駅にぴたりと、停車しよう。" : "自由な運転を楽しもう。";
   elements.modeLabel.textContent = mode.label;
+  updateVehicleView();
   elements.gameIntro.textContent = mode.hasTarget
-    ? `最高速度 ${mode.maxSpeed} km/h。速度を調整して青葉台の停車位置を目指してください。`
-    : `最高速度 ${mode.maxSpeed} km/h。停車位置を気にせず自由に運転できます。`;
+    ? `${VEHICLES[state.vehicle].label}で運転します。最高速度 ${getEffectiveMaxSpeed()} km/h。速度を調整して青葉台の停車位置を目指してください。`
+    : `${VEHICLES[state.vehicle].label}で運転します。最高速度 ${getEffectiveMaxSpeed()} km/h。停車位置を気にせず自由に運転できます。`;
   elements.modeSelect.hidden = true;
   elements.gameScreen.hidden = false;
   elements.score.textContent = "—";
@@ -453,12 +512,23 @@ document.addEventListener("keydown", (event) => {
 elements.modeButtons.forEach((button) => {
   button.addEventListener("click", () => startMode(button.dataset.mode));
 });
+elements.vehicleButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    state.vehicle = button.dataset.vehicle;
+    elements.vehicleButtons.forEach((vehicleButton) => {
+      const selected = vehicleButton === button;
+      vehicleButton.classList.toggle("is-selected", selected);
+      vehicleButton.setAttribute("aria-pressed", selected.toString());
+    });
+  });
+});
 elements.notchButtons.forEach((button, index) => {
   button.addEventListener("click", () => selectNotch(index));
 });
 elements.soundToggle.addEventListener("click", () => {
   audio.enabled = !audio.enabled;
   updateSoundToggle();
+  updateVehicleView();
   if (audio.enabled && !audio.context) createAudio();
   updateAudio();
 });

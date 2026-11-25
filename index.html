@@ -18,6 +18,26 @@
         <p class="eyebrow">DRIVER'S CAB · MODE SELECT</p>
         <h1 id="mode-title">走行モードを選んでください。</h1>
         <p class="mode-intro">運転の楽しみ方に合わせて、走行モードを選択できます。</p>
+        <div class="vehicle-select" role="group" aria-label="車両選択">
+          <span class="vehicle-select-label">車両</span>
+          <div class="vehicle-options">
+            <button class="vehicle-card" type="button" data-vehicle="keikyu" aria-pressed="false">
+              <span class="vehicle-swatch keikyu-swatch"></span>
+              <span class="vehicle-card-name">京急新1000形</span>
+              <span class="vehicle-card-spec">最高速度 120 km/h</span>
+            </button>
+            <button class="vehicle-card is-selected" type="button" data-vehicle="blue" aria-pressed="true">
+              <span class="vehicle-swatch blue-swatch"></span>
+              <span class="vehicle-card-name">横浜市営地下鉄ブルーライン4000系</span>
+              <span class="vehicle-card-spec">最高速度 90 km/h</span>
+            </button>
+            <button class="vehicle-card" type="button" data-vehicle="n700s" aria-pressed="false">
+              <span class="vehicle-swatch n700s-swatch"></span>
+              <span class="vehicle-card-name">東海道新幹線N700S</span>
+              <span class="vehicle-card-spec">最高速度 320 km/h</span>
+            </button>
+          </div>
+        </div>
         <div class="mode-options" role="group" aria-label="走行モード">
           <button class="mode-card" type="button" data-mode="free">
             <span class="mode-card-number">01 · FREE</span>
@@ -114,7 +134,7 @@
           <path d="M0 243h1000" stroke="#1b2625" stroke-width="12"></path>
           <path d="M0 241h1000" stroke="#d4d7c6" stroke-width="5"></path>
           <path d="M0 239h1000" stroke="#f1ecd4" stroke-width="1.5" opacity=".8"></path>
-          <g class="train">
+          <g class="train" id="train-illustration">
             <g fill="#182329">
               <circle cx="337" cy="230" r="15"></circle>
               <circle cx="380" cy="230" r="15"></circle>
@@ -128,8 +148,8 @@
               <circle cx="674" cy="230" r="6"></circle>
             </g>
             <path d="M306 205h400l27 17H285z" fill="#33434a"></path>
-            <path d="M242 164q0-22 26-28l61-10h365q28 0 47 23l19 27v37H242z" fill="#e5ebe2" stroke="#bac8c1" stroke-width="2"></path>
-            <path d="M243 187h517v14H243z" fill="#267457"></path>
+            <path id="train-body" d="M242 164q0-22 26-28l61-10h365q28 0 47 23l19 27v37H242z" fill="#e5ebe2" stroke="#bac8c1" stroke-width="2"></path>
+            <path id="train-stripe" d="M243 187h517v14H243z" fill="#267457"></path>
             <path d="M252 203h496" stroke="#f2d783" stroke-width="3"></path>
             <path d="M269 146h42v32h-42zm57 0h43v32h-43zm59 0h43v32h-43zm59 0h43v32h-43zm59 0h43v32h-43z" fill="#294452" stroke="#a9c2c2" stroke-width="3"></path>
             <path d="M574 139h48v48h-48z" fill="#d4ddd5" stroke="#bac8c1" stroke-width="2"></path>
@@ -139,7 +159,7 @@
             <path d="M699 140h29l17 25h-46z" fill="#294452" stroke="#a9c2c2" stroke-width="2"></path>
             <path d="M237 164h10v38h-10m522-27h13v15h-13" fill="#dce5dc"></path>
             <circle cx="750" cy="180" r="4" fill="#ffe5a0"></circle>
-            <text x="260" y="183" fill="#29433d" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="1">AOBADAI LINE</text>
+            <text id="train-name" x="260" y="183" fill="#29433d" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="1">4000系</text>
             <path d="M430 126v-11h48l13 11m-51-11-10 11m48-11 10 11" fill="none" stroke="#465b59" stroke-width="3"></path>
           </g>
         </svg>
