@@ -78,6 +78,9 @@ const audio = {
   motorGain: null,
   rollingGain: null,
   rollingFilter: null,
+  master: null,
+  clatterTimer: null,
+  clatterIntervalMs: 0,
 };
 
 function formatDistance(distance) {
@@ -104,6 +107,7 @@ function createAudio() {
   master.gain.value = 0.5;
   master.connect(context.destination);
   audio.context = context;
+  audio.master = master;
   audio.motorGain = context.createGain();
   audio.motorGain.gain.value = 0;
   audio.motorGain.connect(master);
@@ -138,9 +142,91 @@ function createAudio() {
   audio.rollingGain.connect(master);
   noise.start();
 
+  audio.clatterBuffer = context.createBuffer(1, context.sampleRate * 0.12, context.sampleRate);
+  const clatterSamples = audio.clatterBuffer.getChannelData(0);
+  for (let index = 0; index < clatterSamples.length; index += 1) {
+    const envelope = Math.exp((-index / clatterSamples.length) * 7);
+    clatterSamples[index] = (Math.random() * 2 - 1) * envelope;
+  }
+
   context.resume().catch(() => {
     setStatus("音声を再生できません。ブラウザーの設定をご確認ください");
   });
+}
+
+function playRailClatter(strength = 1) {
+  if (!audio.context || !audio.enabled) return;
+
+  const context = audio.context;
+  const now = context.currentTime;
+  const impact = () => {
+    const noise = context.createBufferSource();
+    const noiseFilter = context.createBiquadFilter();
+    const noiseGain = context.createGain();
+    const oscillator = context.createOscillator();
+    const oscillatorGain = context.createGain();
+
+    noise.buffer = audio.clatterBuffer;
+    noiseFilter.type = "bandpass";
+    noiseFilter.frequency.value = 145 + state.speed * 3.6 * 1.8;
+    noiseFilter.Q.value = 0.9;
+    noiseGain.gain.setValueAtTime(0.16 * strength, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(78 + state.speed * 3.6 * 0.18, now);
+    oscillator.frequency.exponentialRampToValueAtTime(48, now + 0.07);
+    oscillatorGain.gain.setValueAtTime(0.07 * strength, now);
+    oscillatorGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+
+    noise.connect(noiseFilter);
+    noiseFilter.connect(noiseGain);
+    noiseGain.connect(audio.master);
+    oscillator.connect(oscillatorGain);
+    oscillatorGain.connect(audio.master);
+    noise.start(now);
+    oscillator.start(now);
+    oscillator.stop(now + 0.09);
+  };
+
+  impact();
+  const secondImpact = context.createBufferSource();
+  const secondFilter = context.createBiquadFilter();
+  const secondGain = context.createGain();
+  secondImpact.buffer = audio.clatterBuffer;
+  secondFilter.type = "bandpass";
+  secondFilter.frequency.value = 105 + state.speed * 3.6 * 1.2;
+  secondFilter.Q.value = 1.1;
+  const offset = now + 0.065;
+  secondGain.gain.setValueAtTime(0.105 * strength, offset);
+  secondGain.gain.exponentialRampToValueAtTime(0.001, offset + 0.08);
+  secondImpact.connect(secondFilter);
+  secondFilter.connect(secondGain);
+  secondGain.connect(audio.master);
+  secondImpact.start(offset);
+}
+
+function updateRailClatter(moving, speedKmh) {
+  if (!moving) {
+    if (audio.clatterTimer !== null) {
+      clearInterval(audio.clatterTimer);
+      audio.clatterTimer = null;
+      audio.clatterIntervalMs = 0;
+    }
+    return;
+  }
+
+  const clacksPerSecond = 1.8 + Math.pow(speedKmh / 320, 0.65) * 8.2;
+  const intervalMs = 1000 / clacksPerSecond;
+  if (audio.clatterTimer === null || Math.abs(audio.clatterIntervalMs - intervalMs) > 35) {
+    if (audio.clatterTimer !== null) clearInterval(audio.clatterTimer);
+    audio.clatterIntervalMs = intervalMs;
+    playRailClatter(Math.min(1, 0.45 + speedKmh / 320));
+    audio.clatterTimer = setInterval(() => {
+      if (!audio.enabled || state.mode !== "running") return;
+      playRailClatter(Math.min(1, 0.45 + state.speed * 3.6 / 320));
+    }, intervalMs);
+  }
 }
 
 function updateAudio() {
@@ -159,6 +245,7 @@ function updateAudio() {
   audio.motorGain.gain.setTargetAtTime(motorLevel, now, 0.12);
   audio.rollingGain.gain.setTargetAtTime(rollingLevel * 0.035, now, 0.16);
   audio.rollingFilter.frequency.setTargetAtTime(260 + speedKmh * 5, now, 0.2);
+  updateRailClatter(moving, speedKmh);
 }
 
 function setStatus(message) {
