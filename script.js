@@ -13,18 +13,21 @@ const VEHICLES = {
   keikyu: {
     label: "京急新1000形",
     maxSpeed: 120,
+    cars: 6,
     motorMultiplier: 1.25,
     trainName: "新1000形",
   },
   blue: {
     label: "横浜市営地下鉄ブルーライン4000系",
     maxSpeed: 90,
+    cars: 6,
     motorMultiplier: 1,
     trainName: "4000系",
   },
   n700s: {
     label: "東海道新幹線N700S",
     maxSpeed: 320,
+    cars: 16,
     motorMultiplier: 0.72,
     trainName: "N700S",
   },
@@ -431,7 +434,7 @@ function selectNotch(index) {
 
 function updateVehicleView() {
   const vehicle = VEHICLES[state.vehicle];
-  elements.trainName.textContent = vehicle.trainName;
+  elements.trainName.textContent = `${vehicle.trainName} · ${vehicle.cars}両`;
 
   if (state.vehicle === "keikyu") {
     elements.trainBody.setAttribute("fill", "#f3f0e7");
@@ -445,7 +448,7 @@ function updateVehicleView() {
   }
 
   elements.sceneCaption.innerHTML =
-    `<span class="caption-icon">◉</span> ${vehicle.label} <span class="caption-divider">·</span> 青葉台方面`;
+    `<span class="caption-icon">◉</span> ${vehicle.label} ${vehicle.cars}両編成 <span class="caption-divider">·</span> 青葉台方面`;
   elements.trainName.setAttribute(
     "letter-spacing",
     state.vehicle === "n700s" ? "2" : "1",
@@ -480,8 +483,8 @@ function startMode(modeName) {
   elements.modeLabel.textContent = mode.label;
   updateVehicleView();
   elements.gameIntro.textContent = mode.hasTarget
-    ? `${VEHICLES[state.vehicle].label}で運転します。最高速度 ${getEffectiveMaxSpeed()} km/h。速度を調整して青葉台の停車位置を目指してください。`
-    : `${VEHICLES[state.vehicle].label}で運転します。最高速度 ${getEffectiveMaxSpeed()} km/h。停車位置を気にせず自由に運転できます。`;
+    ? `${VEHICLES[state.vehicle].label} ${VEHICLES[state.vehicle].cars}両編成で運転します。最高速度 ${getEffectiveMaxSpeed()} km/h。速度を調整して青葉台の停車位置を目指してください。`
+    : `${VEHICLES[state.vehicle].label} ${VEHICLES[state.vehicle].cars}両編成で運転します。最高速度 ${getEffectiveMaxSpeed()} km/h。停車位置を気にせず自由に運転できます。`;
   elements.modeSelect.hidden = true;
   elements.gameScreen.hidden = false;
   elements.score.textContent = "—";
