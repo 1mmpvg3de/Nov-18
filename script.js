@@ -65,6 +65,8 @@ const elements = {
   remaining: document.querySelector("#remaining"),
   distanceLabel: document.querySelector("#distance-label"),
   sceneDistance: document.querySelector("#scene-distance"),
+  crossingMarker: document.querySelector("#crossing-marker"),
+  incidentAlert: document.querySelector("#incident-alert"),
   routeTrack: document.querySelector(".route-track"),
   stationCard: document.querySelector(".station-card"),
   routeProgress: document.querySelector("#route-progress"),
@@ -93,6 +95,9 @@ const elements = {
 const state = {
   position: 0,
   targetDistance: 1000,
+  crossingDistance: null,
+  crossingAlerted: false,
+  crossingResolved: false,
   speed: 0,
   notch: NEUTRAL_NOTCH,
   mode: "ready",
@@ -341,6 +346,14 @@ function render() {
   elements.routeProgress.style.width = `${progress * 100}%`;
   elements.routeTrain.style.left = `${progress * 100}%`;
 
+  const crossingRemaining = state.crossingDistance - state.position;
+  elements.crossingMarker.hidden =
+    state.crossingDistance === null || state.crossingResolved || crossingRemaining > 500;
+  if (!elements.crossingMarker.hidden) {
+    const approach = Math.min(1, Math.max(0, crossingRemaining / 500));
+    elements.crossingMarker.style.left = `${80 + approach * 15}%`;
+  }
+
   elements.backgroundPatterns.forEach(({ element, rate, width }) => {
     const offset = (state.position * rate) % width;
     element.setAttribute("patternTransform", `translate(${-offset.toFixed(2)} 0)`);
@@ -387,6 +400,19 @@ function finishRun() {
   render();
 }
 
+function finishIncident() {
+  state.speed = 0;
+  state.mode = "finished";
+  elements.incidentAlert.textContent = "重大インシデント発生\nゲームオーバー";
+  elements.incidentAlert.classList.add("is-game-over");
+  elements.incidentAlert.hidden = false;
+  updateHandle();
+  elements.score.textContent = "—";
+  elements.scoreCaption.textContent = "踏切に到達する前に停車できませんでした";
+  setStatus("ゲームオーバー");
+  render();
+}
+
 function updateFrame(timestamp) {
   if (state.mode !== "running") return;
 
@@ -404,6 +430,30 @@ function updateFrame(timestamp) {
 
   state.position += state.speed * delta;
   render();
+
+  if (state.crossingDistance !== null && !state.crossingResolved) {
+    if (!state.crossingAlerted && state.position >= state.crossingDistance - 300) {
+      state.crossingAlerted = true;
+      elements.incidentAlert.textContent = "踏切で非常ボタンが押されました！急停止してください！";
+      elements.incidentAlert.classList.remove("is-game-over");
+      elements.incidentAlert.hidden = false;
+      elements.status.textContent = elements.incidentAlert.textContent;
+    }
+
+    if (state.position >= state.crossingDistance) {
+      if (state.speed > 0) {
+        finishIncident();
+        return;
+      }
+      state.crossingResolved = true;
+      elements.incidentAlert.hidden = true;
+      setStatus("踏切の手前で停車しました");
+    } else if (state.crossingAlerted && state.speed === 0) {
+      state.crossingResolved = true;
+      elements.incidentAlert.hidden = true;
+      setStatus("踏切の手前で停車しました");
+    }
+  }
 
   if (currentMode.hasTarget && state.notch < NEUTRAL_NOTCH && state.speed <= STOP_SPEED && state.position > 0.5) {
     finishRun();
@@ -466,10 +516,14 @@ function updateVehicleView() {
 function resetRun() {
   if (!currentMode) return;
   state.position = 0;
+  state.crossingAlerted = false;
+  state.crossingResolved = false;
   state.speed = 0;
   state.notch = NEUTRAL_NOTCH;
   state.mode = "ready";
   state.lastFrame = 0;
+  elements.incidentAlert.hidden = true;
+  elements.incidentAlert.classList.remove("is-game-over");
   elements.score.textContent = "—";
   elements.scoreCaption.textContent = "駅に停車すると採点";
   updateHandle();
@@ -484,6 +538,18 @@ function startMode(modeName) {
   currentMode = mode;
   state.position = 0;
   state.targetDistance = mode.hasTarget ? getRandomTargetDistance(mode) : 0;
+  state.crossingDistance = null;
+  state.crossingAlerted = false;
+  state.crossingResolved = false;
+  elements.incidentAlert.hidden = true;
+  elements.incidentAlert.classList.remove("is-game-over");
+  if (modeName === "normal" && Math.random() < 0.1) {
+    state.targetDistance = Math.max(state.targetDistance, 600);
+    state.crossingDistance = getRandomTargetDistance({
+      minDistance: 400,
+      maxDistance: state.targetDistance - 100,
+    });
+  }
   state.speed = 0;
   state.notch = NEUTRAL_NOTCH;
   state.mode = "ready";
