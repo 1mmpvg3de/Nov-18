@@ -5,7 +5,7 @@ const NEUTRAL_NOTCH = 4;
 const MODES = {
   free: { label: "フリー走行", maxSpeed: 320, hasTarget: false },
   normal: { label: "通常走行", maxSpeed: 130, hasTarget: true, minDistance: 100, maxDistance: 2000 },
-  high: { label: "高速走行", maxSpeed: 320, hasTarget: true, minDistance: 1000, maxDistance: 10000 },
+  high: { label: "高速走行", maxSpeed: 320, hasTarget: true, minDistance: 1000, maxDistance: 5000 },
 };
 
 const VEHICLES = {
