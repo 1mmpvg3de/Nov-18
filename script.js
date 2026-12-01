@@ -1,12 +1,11 @@
-const TARGET_DISTANCE = 1000;
 const STOP_SPEED = 0.12;
 const COAST_DRAG = 0.025;
 const NEUTRAL_NOTCH = 4;
 
 const MODES = {
   free: { label: "フリー走行", maxSpeed: 320, hasTarget: false },
-  normal: { label: "通常走行", maxSpeed: 130, hasTarget: true },
-  high: { label: "高速走行", maxSpeed: 320, hasTarget: true },
+  normal: { label: "通常走行", maxSpeed: 130, hasTarget: true, minDistance: 100, maxDistance: 2000 },
+  high: { label: "高速走行", maxSpeed: 320, hasTarget: true, minDistance: 1000, maxDistance: 10000 },
 };
 
 const VEHICLES = {
@@ -93,6 +92,7 @@ const elements = {
 
 const state = {
   position: 0,
+  targetDistance: 1000,
   speed: 0,
   notch: NEUTRAL_NOTCH,
   mode: "ready",
@@ -116,6 +116,12 @@ const audio = {
 
 function formatDistance(distance) {
   return Math.round(distance).toLocaleString("ja-JP");
+}
+
+function getRandomTargetDistance(mode) {
+  const minHundreds = mode.minDistance / 100;
+  const maxHundreds = mode.maxDistance / 100;
+  return (minHundreds + Math.floor(Math.random() * (maxHundreds - minHundreds + 1))) * 100;
 }
 
 function getEffectiveMaxSpeed() {
@@ -305,9 +311,11 @@ function updateHandle() {
 function render() {
   if (!currentMode) return;
 
-  const remaining = TARGET_DISTANCE - state.position;
+  const remaining = state.targetDistance - state.position;
   const speedKmh = state.speed * 3.6;
-  const progress = Math.min(1, Math.max(0, state.position / TARGET_DISTANCE));
+  const progress = currentMode.hasTarget
+    ? Math.min(1, Math.max(0, state.position / state.targetDistance))
+    : 0;
   const effectiveMaxSpeed = getEffectiveMaxSpeed();
 
   const speedTenths = Math.round(speedKmh * 10);
@@ -357,7 +365,7 @@ function finishRun() {
   state.mode = "finished";
   updateHandle();
 
-  const error = Math.abs(TARGET_DISTANCE - state.position);
+  const error = Math.abs(state.targetDistance - state.position);
   const score = Math.max(0, Math.round(1000 - error * 10));
   const roundedError = Math.round(error);
 
@@ -475,6 +483,7 @@ function startMode(modeName) {
 
   currentMode = mode;
   state.position = 0;
+  state.targetDistance = mode.hasTarget ? getRandomTargetDistance(mode) : 0;
   state.speed = 0;
   state.notch = NEUTRAL_NOTCH;
   state.mode = "ready";
